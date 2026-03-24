@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>费曼学习记录 · 闭包</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --ink-light: #4a4a6a;
+    --paper: #faf8f3;
+    --paper-warm: #f5f0e8;
+    --accent: #c0392b;
+    --accent-soft: #e8d5d3;
+    --gold: #b8860b;
+    --green: #2d6a4f;
+    --green-soft: #d8eede;
+    --amber: #92400e;
+    --amber-soft: #fde68a;
+    --blue: #1e3a5f;
+    --blue-soft: #dbeafe;
+    --border: #d4c9b0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Lora', 'Noto Serif SC', serif;
+    line-height: 1.8;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 56px 0 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: rgba(192,57,43,0.15);
+  }
+  .header::after {
+    content: '学';
+    position: absolute;
+    bottom: -30px; left: 40px;
+    font-size: 200px;
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 600;
+    color: rgba(255,255,255,0.04);
+    line-height: 1;
+  }
+  .header-inner {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 40px;
+    position: relative;
+    z-index: 1;
+  }
+  .header-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .header-title {
+    font-size: 42px;
+    font-weight: 600;
+    letter-spacing: -1px;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+  .header-sub {
+    font-size: 18px;
+    color: rgba(250,248,243,0.55);
+    font-style: italic;
+  }
+  .header-meta {
+    margin-top: 28px;
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .meta-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: rgba(250,248,243,0.4);
+    text-transform: uppercase;
+  }
+  .meta-value {
+    font-size: 14px;
+    color: rgba(250,248,243,0.85);
+  }
+
+  /* ── Layout ── */
+  .main {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 56px 40px 80px;
+  }
+
+  /* ── Section titles ── */
+  .section-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Score cards ── */
+  .scores {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 56px;
+  }
+  .score-card {
+    background: var(--paper-warm);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .score-card.visible { opacity: 1; transform: translateY(0); }
+  .score-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .score-card.grade-a::before { background: var(--green); }
+  .score-card.grade-b::before { background: var(--gold); }
+  .score-card.grade-c::before { background: var(--accent); }
+  .score-dimension {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--ink-light);
+    margin-bottom: 12px;
+  }
+  .score-grade {
+    font-size: 52px;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .grade-a .score-grade { color: var(--green); }
+  .grade-b .score-grade { color: var(--gold); }
+  .grade-c .score-grade { color: var(--accent); }
+  .score-desc {
+    font-size: 12px;
+    color: var(--ink-light);
+    line-height: 1.5;
+  }
+
+  /* ── Cognition Flow ── */
+  .flow-section { margin-bottom: 56px; }
+  .flow-container {
+    background: var(--paper-warm);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 40px 32px;
+    overflow-x: auto;
+  }
+  .flow-nodes {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    min-width: 600px;
+  }
+  .flow-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    opacity: 0;
+    transform: translateX(-12px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .flow-step.visible { opacity: 1; transform: translateX(0); }
+  .flow-node {
+    width: 100%;
+    max-width: 130px;
+    border-radius: 6px;
+    padding: 14px 12px;
+    text-align: center;
+    border: 1.5px solid;
+    position: relative;
+    cursor: default;
+  }
+  .flow-node.fail {
+    background: #fff5f5;
+    border-color: #feb2b2;
+    color: var(--accent);
+  }
+  .flow-node.warn {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: var(--amber);
+  }
+  .flow-node.pass {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: var(--green);
+  }
+  .flow-node.final {
+    background: var(--blue-soft);
+    border-color: #93c5fd;
+    color: var(--blue);
+  }
+  .node-round {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    opacity: 0.6;
+  }
+  .node-text {
+    font-size: 12px;
+    line-height: 1.4;
+    font-family: 'Noto Serif SC', serif;
+  }
+  .node-badge {
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+
+  .flow-arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 40px;
+    flex-shrink: 0;
+    width: 60px;
+    opacity: 0;
+    transition: opacity 0.5s ease 0.3s;
+  }
+  .flow-arrow.visible { opacity: 1; }
+  .arrow-label {
+    font-size: 10px;
+    color: var(--ink-light);
+    text-align: center;
+    line-height: 1.3;
+    width: 56px;
+    margin-bottom: 4px;
+    font-style: italic;
+  }
+  .arrow-line {
+    width: 32px;
+    height: 1.5px;
+    background: var(--border);
+    position: relative;
+  }
+  .arrow-line::after {
+    content: '›';
+    position: absolute;
+    right: -8px;
+    top: -10px;
+    color: var(--ink-light);
+    font-size: 18px;
+  }
+
+  /* ── Dialogue ── */
+  .dialogue-section { margin-bottom: 56px; }
+  .round-block {
+    margin-bottom: 32px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .round-block.visible { opacity: 1; transform: translateY(0); }
+  .round-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--ink-light);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .bubble-tutor, .bubble-me {
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    line-height: 1.7;
+    border-left: 3px solid;
+  }
+  .bubble-tutor {
+    background: #f8f4ef;
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .bubble-me {
+    background: var(--blue-soft);
+    border-color: #93c5fd;
+    color: var(--blue);
+    margin-left: 24px;
+  }
+  .bubble-speaker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+    opacity: 0.5;
+    text-transform: uppercase;
+  }
+  .annotation {
+    margin-left: 24px;
+    margin-top: 4px;
+  }
+  .annot-item {
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 3px;
+    margin-bottom: 4px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .annot-item.fail { background: #fff5f5; color: var(--accent); }
+  .annot-item.warn { background: #fffbeb; color: var(--amber); }
+  .annot-item.pass { background: #f0fdf4; color: var(--green); }
+  .annot-icon { flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Blind spots ── */
+  .blindspots { margin-bottom: 56px; }
+  .blind-item {
+    display: flex;
+    gap: 20px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .blind-item.visible { opacity: 1; }
+  .blind-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--border);
+    line-height: 1;
+    flex-shrink: 0;
+    width: 36px;
+  }
+  .blind-content {}
+  .blind-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--ink);
+  }
+  .blind-desc {
+    font-size: 14px;
+    color: var(--ink-light);
+  }
+
+  /* ── Next steps ── */
+  .nextsteps {
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 4px;
+    padding: 32px;
+  }
+  .next-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+  .next-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .next-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    margin-top: 8px;
+  }
+  .next-weak { color: rgba(250,248,243,0.5); }
+  .next-strong { color: var(--paper); }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    padding: 32px 40px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--border);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Tabs ── */
+  .tabs-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--paper);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 0;
+    max-width: 100%;
+    padding: 0 40px;
+  }
+  .tabs-bar-inner {
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    display: flex;
+    gap: 0;
+  }
+  .tab-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 14px 20px 12px;
+    border: none;
+    background: none;
+    color: var(--ink-light);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.2s, border-color 0.2s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-count {
+    display: inline-block;
+    background: var(--paper-warm);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 9px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    vertical-align: middle;
+    color: var(--ink-light);
+  }
+
+  /* ── Tab panels ── */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Knowledge Notes Tab ── */
+  .note-card {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .note-card-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 8px 16px;
+    background: var(--ink);
+    color: rgba(250,248,243,0.5);
+  }
+  .note-card-body {
+    padding: 20px 20px;
+    font-size: 16px;
+    line-height: 1.7;
+    background: var(--paper-warm);
+    color: var(--ink);
+    font-style: italic;
+  }
+
+  .note-angles { display: flex; flex-direction: column; gap: 0; }
+  .note-angle-item {
+    display: flex;
+    gap: 20px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+  }
+  .angle-icon {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    flex-shrink: 0;
+    width: 24px;
+    margin-top: 2px;
+  }
+  .angle-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+    color: var(--ink);
+  }
+  .angle-desc {
+    font-size: 14px;
+    color: var(--ink-light);
+    line-height: 1.6;
+  }
+  .angle-desc strong { color: var(--ink); font-weight: 600; }
+
+  .note-conclusions { display: flex; flex-direction: column; gap: 12px; }
+  .note-conclusion-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .conclusion-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 7px;
+  }
+  .conclusion-dot.green { background: var(--green); }
+  .conclusion-dot.amber { background: var(--gold); }
+
+  .note-deepen { display: flex; flex-direction: column; gap: 0; }
+  .note-deepen-item {
+    display: flex;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+  }
+  .deepen-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--ink-light);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+  .deepen-text {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  /* ── Divider ── */
+  .divider { height: 1px; background: var(--border); margin: 48px 0; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="header-label">费曼学习记录</div>
+    <div class="header-title">闭包</div>
+    <div class="header-sub">Closure · JavaScript</div>
+    <div class="header-meta">
+      <div class="meta-item">
+        <span class="meta-label">日期</span>
+        <span class="meta-value">2026-03-24</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">档位</span>
+        <span class="meta-value">中级 · 面试准备</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">用时</span>
+        <span class="meta-value">约 25 分钟</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">轮次</span>
+        <span class="meta-value">3 轮 + 反例测试</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Tabs bar -->
+<nav class="tabs-bar">
+  <div class="tabs-bar-inner">
+    <button class="tab-btn active" onclick="switchTab('notes', this)">知识笔记</button>
+    <button class="tab-btn" onclick="switchTab('summary', this)">认知总结</button>
+    <button class="tab-btn" onclick="switchTab('dialogue', this)">对话记录 <span class="tab-count">5 轮</span></button>
+  </div>
+</nav>
+
+<main class="main">
+
+<!-- ══ TAB: NOTES ══ -->
+<div class="tab-panel active" id="panel-notes">
+
+  <!-- Core definition -->
+  <div class="section-title">核心概念</div>
+  <div class="note-card note-definition">
+    <div class="note-card-label">一句话定义</div>
+    <div class="note-card-body">
+      闭包是一个函数，加上它被创建时所在的变量环境的快照——即使那个外部函数已经执行完毕，这些变量依然存活。
+    </div>
+  </div>
+
+  <!-- Angles discussed -->
+  <div class="section-title" style="margin-top:40px">讨论了哪些角度</div>
+  <div class="note-angles">
+
+    <div class="note-angle-item">
+      <div class="angle-icon">①</div>
+      <div class="angle-content">
+        <div class="angle-title">定义边界</div>
+        <div class="angle-desc">区分"普通函数访问外部变量"和"闭包"的根本差异——关键在于<strong>时间</strong>：外部函数执行完毕后变量是否还在。</div>
+      </div>
+    </div>
+
+    <div class="note-angle-item">
+      <div class="angle-icon">②</div>
+      <div class="angle-content">
+        <div class="angle-title">作用域独立性</div>
+        <div class="angle-desc">同一个外部函数被调用两次，产生的两个闭包各自持有独立的变量副本，互不干扰。</div>
+      </div>
+    </div>
+
+    <div class="note-angle-item">
+      <div class="angle-icon">③</div>
+      <div class="angle-content">
+        <div class="angle-title">反例测试</div>
+        <div class="angle-desc">用"两次调用是否共享变量"来验证对闭包独立性的理解，确认每次调用创建的是独立环境快照。</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Key conclusions -->
+  <div class="section-title" style="margin-top:40px">关键结论</div>
+  <div class="note-conclusions">
+    <div class="note-conclusion-item">
+      <span class="conclusion-dot green"></span>
+      <span>闭包的本质是"变量环境的保留"，不是"访问权限的扩大"</span>
+    </div>
+    <div class="note-conclusion-item">
+      <span class="conclusion-dot green"></span>
+      <span>每次函数调用产生独立闭包，变量互不共享</span>
+    </div>
+    <div class="note-conclusion-item">
+      <span class="conclusion-dot amber"></span>
+      <span>闭包保留变量意味着 GC 无法回收——有内存泄漏风险，需留意</span>
+    </div>
+  </div>
+
+  <!-- Deepen -->
+  <div class="section-title" style="margin-top:40px">可以深化的方向</div>
+  <div class="note-deepen">
+    <div class="note-deepen-item">
+      <div class="deepen-tag">下一步</div>
+      <div class="deepen-text">闭包与内存泄漏——什么场景下变量无法被回收，如何排查？</div>
+    </div>
+    <div class="note-deepen-item">
+      <div class="deepen-tag">延伸</div>
+      <div class="deepen-text">闭包 vs 类的实例变量——都能"持有状态"，设计权衡是什么？</div>
+    </div>
+    <div class="note-deepen-item">
+      <div class="deepen-tag">应用</div>
+      <div class="deepen-text">模块模式（Module Pattern）——用闭包实现私有变量的经典写法</div>
+    </div>
+  </div>
+
+</div><!-- /panel-notes -->
+
+<!-- ══ TAB: SUMMARY ══ -->
+<div class="tab-panel" id="panel-summary">
+
+  <!-- Scores -->
+  <div class="section-title">最终评估</div>
+  <div class="scores">
+    <div class="score-card grade-b" data-delay="0">
+      <div class="score-dimension">通俗度</div>
+      <div class="score-grade">B</div>
+      <div class="score-desc">能用简单语言解释，偶尔依赖术语</div>
+    </div>
+    <div class="score-card grade-a" data-delay="100">
+      <div class="score-dimension">精准度</div>
+      <div class="score-grade">A</div>
+      <div class="score-desc">核心定义准确，逻辑链条完整</div>
+    </div>
+    <div class="score-card grade-b" data-delay="200">
+      <div class="score-dimension">深度</div>
+      <div class="score-grade">B</div>
+      <div class="score-desc">理解了问题，对设计权衡还不够深</div>
+    </div>
+  </div>
+
+  <!-- Cognition Flow -->
+  <div class="flow-section">
+    <div class="section-title">认知演进</div>
+    <div class="flow-container">
+      <div class="flow-nodes">
+
+        <div class="flow-step" data-delay="0">
+          <div class="flow-node fail">
+            <div class="node-badge">❌</div>
+            <div class="node-round">第一轮</div>
+            <div class="node-text">函数可以访问外部变量</div>
+          </div>
+        </div>
+
+        <div class="flow-arrow" data-delay="100">
+          <div class="arrow-label">太宽泛</div>
+          <div class="arrow-line"></div>
+        </div>
+
+        <div class="flow-step" data-delay="200">
+          <div class="flow-node fail">
+            <div class="node-badge">❌</div>
+            <div class="node-round">第二轮</div>
+            <div class="node-text">词法环境的组合</div>
+          </div>
+        </div>
+
+        <div class="flow-arrow" data-delay="300">
+          <div class="arrow-label">循环定义</div>
+          <div class="arrow-line"></div>
+        </div>
+
+        <div class="flow-step" data-delay="400">
+          <div class="flow-node warn">
+            <div class="node-badge">⚠️</div>
+            <div class="node-round">第三轮</div>
+            <div class="node-text">即使外部函数执行完毕仍能访问</div>
+          </div>
+        </div>
+
+        <div class="flow-arrow" data-delay="500">
+          <div class="arrow-label">反例测试</div>
+          <div class="arrow-line"></div>
+        </div>
+
+        <div class="flow-step" data-delay="600">
+          <div class="flow-node final">
+            <div class="node-badge">✅</div>
+            <div class="node-round">结课</div>
+            <div class="node-text">函数 + 创建时的变量环境快照</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Blind spots -->
+  <div class="blindspots">
+    <div class="section-title">认知盲区</div>
+    <div class="blind-item" data-delay="0">
+      <div class="blind-num">01</div>
+      <div class="blind-content">
+        <div class="blind-title">用术语掩盖理解</div>
+        <div class="blind-desc">第二轮用了"词法环境"这个词，但无法解释它的含义——这是典型的"听过但没理解"模式。遇到不懂的词要停下来，而不是继续堆术语。</div>
+      </div>
+    </div>
+    <div class="blind-item" data-delay="150">
+      <div class="blind-num">02</div>
+      <div class="blind-content">
+        <div class="blind-title">缺失时间维度</div>
+        <div class="blind-desc">最初的定义停留在"空间"（哪里可以访问），完全没有考虑"时间"（什么时候还能访问）。而闭包的核心恰恰是时间维度：外部函数已死，变量仍存。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Next steps -->
+  <div class="nextsteps">
+    <div class="next-title">深化方向</div>
+    <div class="next-item">
+      <div class="next-dot"></div>
+      <div class="next-strong">闭包与内存泄漏——变量为何无法被 GC 回收？什么场景下闭包会变成负担？</div>
+    </div>
+    <div class="next-item">
+      <div class="next-dot"></div>
+      <div class="next-strong">闭包 vs 类的实例变量——两者都能"保持状态"，什么时候用哪个？</div>
+    </div>
+    <div class="next-item">
+      <div class="next-dot"></div>
+      <div class="next-strong">模块模式（Module Pattern）——如何用闭包实现真正的私有变量？</div>
+    </div>
+    <div class="next-item" style="margin-top:16px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.1)">
+      <div class="next-dot" style="background:#fcd34d"></div>
+      <div class="next-weak">薄弱点：能描述闭包的行为，但对"为什么 JS 要这样设计"缺乏思考——建议下次从设计动机入手。</div>
+    </div>
+  </div>
+
+</div><!-- /panel-summary -->
+
+<!-- ══ TAB: DIALOGUE ══ -->
+<div class="tab-panel" id="panel-dialogue">
+
+  <div class="dialogue-section">
+    <div class="section-title">对话记录</div>
+
+    <div class="round-block visible">
+      <div class="round-label">校准</div>
+      <div class="bubble-tutor">
+        <div class="bubble-speaker">导师</div>
+        你之前接触过闭包吗？学这个是为了什么？
+      </div>
+      <div class="bubble-me">
+        <div class="bubble-speaker">我</div>
+        有一点了解，准备面试。
+      </div>
+    </div>
+
+    <div class="round-block visible">
+      <div class="round-label">第一轮</div>
+      <div class="bubble-tutor">
+        <div class="bubble-speaker">导师</div>
+        请用你自己的话解释一下闭包是什么，或者它解决了什么问题？
+      </div>
+      <div class="bubble-me">
+        <div class="bubble-speaker">我</div>
+        闭包就是函数可以访问外部变量。
+      </div>
+      <div class="annotation">
+        <div class="annot-item warn">
+          <span class="annot-icon">⚠️</span>
+          <span>太宽泛——全局变量也满足这个描述，没有区分出闭包的特殊性。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="round-block visible">
+      <div class="round-label">第二轮</div>
+      <div class="bubble-tutor">
+        <div class="bubble-speaker">导师</div>
+        闭包和普通函数访问外部变量有什么区别？关键差异在哪里？
+      </div>
+      <div class="bubble-me">
+        <div class="bubble-speaker">我</div>
+        闭包是函数和其词法环境的组合，它允许函数访问外部作用域的变量。
+      </div>
+      <div class="annotation">
+        <div class="annot-item fail">
+          <span class="annot-icon">❌</span>
+          <span>"词法环境"——用术语解释术语，循环定义。</span>
+        </div>
+        <div class="annot-item warn">
+          <span class="annot-icon">⚠️</span>
+          <span>仍然没有说明"什么时候还能访问"这个关键时间维度。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="round-block visible">
+      <div class="round-label">第三轮</div>
+      <div class="bubble-tutor">
+        <div class="bubble-speaker">导师</div>
+        请用最简单的语言，不用专业术语，解释一下闭包。
+      </div>
+      <div class="bubble-me">
+        <div class="bubble-speaker">我</div>
+        闭包就是内部函数可以访问外部函数的变量，即使外部函数已经执行完毕。
+      </div>
+      <div class="annotation">
+        <div class="annot-item pass">
+          <span class="annot-icon">✅</span>
+          <span>"即使外部函数已经执行完毕"——抓到了核心特征。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="round-block visible">
+      <div class="round-label">反例测试</div>
+      <div class="bubble-tutor">
+        <div class="bubble-speaker">导师</div>
+        外部函数被调用了两次，两次产生的闭包共享同一个变量还是各自独立的？
+      </div>
+      <div class="bubble-me">
+        <div class="bubble-speaker">我</div>
+        各自独立的，每次调用都会创建一个新的作用域。
+      </div>
+      <div class="annotation">
+        <div class="annot-item pass">
+          <span class="annot-icon">✅</span>
+          <span>正确，每次函数调用产生独立的变量环境快照。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /panel-dialogue -->
+
+</main>
+
+<footer class="footer">
+  FEYNMAN · 闭包 · 2026-03-24 · EVEN.STUDY
+</footer>
+
+<script>
+  // Tab switching
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelector(`#panel-${name}`).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'summary') {
+      document.querySelectorAll('.score-card, .flow-step, .flow-arrow, .blind-item').forEach(el => {
+        observer.observe(el);
+      });
+    }
+  }
+
+  // Intersection Observer for scroll reveals
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        const delay = parseInt(el.dataset.delay || 0);
+        setTimeout(() => el.classList.add('visible'), delay);
+        observer.unobserve(el);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.score-card, .flow-step, .flow-arrow, .round-block, .blind-item').forEach(el => {
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>
